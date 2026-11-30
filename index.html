@@ -40,7 +40,6 @@
   </div>
 
   <script>
-    // ضع مفتاح OpenWeatherMap الخاص بك هنا
     const API_KEY = "d4cd16ca510cc4bd8d906e3681d7e23d";
 
     const canvas = document.getElementById('globeCanvas');
@@ -48,22 +47,21 @@
     const card = document.getElementById('weather-card');
 
     let width, height, radius, cx, cy;
-    let rotLng = 0; // زاوية الدوران الأفقية
-    let rotLat = 0.2; // زاوية الميل العمودية
+    let rotLng = -15;
+    let rotLat = 0.25;
     let isDragging = false;
     let dragMoved = false;
     let lastX = 0, lastY = 0;
     let autoRotate = true;
     let selectedPoint = null;
 
-    // إحداثيات مبسطة للقارات لرسم شكل العالم بوضوح
     const continents = [
       // إفريقيا
-      [[35,-5],[37,10],[32,32],[12,44],[-10,40],[-34,20],[-20,14],[5,10],[5,-8],[15,-17],[28,-13],[35,-5]],
+      [[35,-5],[37,10],[32,32],[12,44],[-10,40],[-34,20],[-20,14],[4,9],[5,-8],[15,-17],[28,-13],[35,-5]],
       // أوروبا
-      [[36,-9],[43,-9],[48,-4],[54,8],[60,5],[70,25],[60,30],[45,40],[41,28],[38,23],[40,15],[44,12],[43,3],[36,-5]],
+      [[36,-9],[43,-9],[48,-4],[54,8],[60,5],[70,25],[60,40],[45,40],[41,28],[38,23],[40,15],[44,8],[36,-5]],
       // آسيا
-      [[42,28],[55,40],[70,70],[72,130],[60,160],[40,140],[22,114],[10,105],[1,103],[8,77],[22,68],[25,56],[30,48],[42,28]],
+      [[42,35],[55,40],[70,60],[72,130],[60,165],[40,140],[22,114],[10,105],[1,103],[8,77],[23,68],[25,56],[30,48],[42,35]],
       // أمريكا الشمالية
       [[15,-92],[25,-80],[45,-65],[60,-65],[70,-100],[70,-160],[55,-160],[50,-125],[32,-117],[20,-105],[15,-92]],
       // أمريكا الجنوبية
@@ -82,7 +80,6 @@
     window.addEventListener('resize', resize);
     resize();
 
-    // تحويل خطوط الطول والعرض إلى إحداثيات ثلاثية الأبعاد على الشاشة
     function project(lat, lng) {
       const phi = (90 - lat) * (Math.PI / 180);
       const theta = (lng + rotLng) * (Math.PI / 180);
@@ -91,14 +88,12 @@
       let y = radius * Math.cos(phi);
       let z = radius * Math.sin(phi) * Math.cos(theta);
 
-      // تطبيق الميل العمودي
       const y2 = y * Math.cos(rotLat) - z * Math.sin(rotLat);
       const z2 = y * Math.sin(rotLat) + z * Math.cos(rotLat);
 
       return { x: cx + x, y: cy - y2, z: z2 };
     }
 
-    // تحويل مكان النقر على الشاشة إلى خط طول وخط عرض
     function screenToLatLng(screenX, screenY) {
       const dx = screenX - cx;
       const dy = -(screenY - cy);
@@ -119,7 +114,6 @@
     function draw() {
       ctx.clearRect(0, 0, width, height);
 
-      // هالة الغلاف الجوي
       const glow = ctx.createRadialGradient(cx, cy, radius * 0.85, cx, cy, radius * 1.18);
       glow.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
       glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
@@ -128,7 +122,6 @@
       ctx.arc(cx, cy, radius * 1.18, 0, Math.PI * 2);
       ctx.fill();
 
-      // جسم الكرة (المحيطات)
       const ocean = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.3, radius * 0.1, cx, cy, radius);
       ocean.addColorStop(0, '#1d4ed8');
       ocean.addColorStop(1, '#091534');
@@ -137,7 +130,6 @@
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
 
-      // رسم خطوط الطول والعرض
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
       ctx.lineWidth = 1;
       for (let lat = -60; lat <= 60; lat += 30) {
@@ -159,7 +151,6 @@
         ctx.stroke();
       }
 
-      // رسم القارات
       ctx.fillStyle = 'rgba(34, 197, 94, 0.55)';
       ctx.strokeStyle = '#4ade80';
       ctx.lineWidth = 1.2;
@@ -178,7 +169,6 @@
         ctx.stroke();
       });
 
-      // رسم النقطة المختارة
       if (selectedPoint) {
         const p = project(selectedPoint.lat, selectedPoint.lng);
         if (p.z > 0) {
@@ -196,7 +186,6 @@
       requestAnimationFrame(draw);
     }
 
-    // التحكم بالماوس واللمس
     function startDrag(x, y) { isDragging = true; dragMoved = false; lastX = x; lastY = y; }
     function moveDrag(x, y) {
       if (!isDragging) return;
@@ -214,11 +203,10 @@
     window.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
     window.addEventListener('mouseup', e => { if (isDragging) endDrag(e.clientX, e.clientY); });
 
-    canvas.addEventListener('touchstart', e => startDrag(e.touches.clientX, e.touches.clientY));
-    window.addEventListener('touchmove', e => moveDrag(e.touches.clientX, e.touches.clientY));
+    canvas.addEventListener('touchstart', e => startDrag(e.touches[0].clientX, e.touches[0].clientY));
+    window.addEventListener('touchmove', e => moveDrag(e.touches[0].clientX, e.touches[0].clientY));
     window.addEventListener('touchend', e => { if (isDragging) endDrag(lastX, lastY); });
 
-    // جلب الطقس عند النقر
     async function handleGlobeClick(x, y) {
       const coords = screenToLatLng(x, y);
       if (!coords) return;
@@ -238,7 +226,7 @@
         }
 
         const locationName = data.name ? data.name : `منطقة بحرية / غير مسماة`;
-        const weatherDesc = data.weather && data.weather ? data.weather.description : 'غير متوفر';
+        const weatherDesc = data.weather && data.weather[0] ? data.weather[0].description : 'غير متوفر';
 
         card.innerHTML = `
           <div class="city-name">📍 ${locationName}</div>
