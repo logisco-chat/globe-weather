@@ -36,7 +36,7 @@
   <canvas id="globeCanvas"></canvas>
 
   <div id="weather-card">
-    <p class="hint">🌍 اسحب لتدوير الكرة الأرضية واضغط على أي دولة أو مدينة لمعرفة الطقس</p>
+    <p class="hint">🌍 اسحب لتدوير الكرة الأرضية واضغط على أي دولة لمعرفة الطقس</p>
   </div>
 
   <script>
@@ -45,7 +45,7 @@
     const card = document.getElementById('weather-card');
 
     let width, height, radius, cx, cy;
-    let rotLng = -15; // التركيز مبدئياً على العالم العربي وإفريقيا وأوروبا
+    let rotLng = -15;
     let rotLat = 0.35;
     let isDragging = false;
     let dragMoved = false;
@@ -56,11 +56,11 @@
     // إحداثيات مفصلة ودقيقة للقارات
     const continents = [
       // إفريقيا
-      [[37,10],[35,-5],[28,-13],[21,-17],[14,-17],[5,-8],[5,8],[-5,12],[-17,12],[-34,18],[-34,26],[-26,33],[-11,40],[2,45],[11,51],[12,43],[22,37],[31,32],[32,20],[37,10]],
+      [,[35,-5],[28,-13],[21,-17],[14,-17],[5,-8],,[-5,12],[-17,12],[-34,18],[-34,26],[-26,33],[-11,40],,,,,,,],
       // أوروبا
-      [[36,-6],[37,-9],[43,-9],[43,-2],[48,-5],[51,2],[54,9],[58,8],[62,5],[70,20],[70,30],[60,30],[55,20],[54,14],[45,13],[40,18],[38,15],[41,13],[44,8],[43,3],[36,-6]],
+      [[36,-6],[37,-9],[43,-9],[43,-2],[48,-5],,,,,,,,,,,,,,,,[36,-6]],
       // آسيا والجزيرة العربية
-      [[31,32],[36,36],[41,29],[42,41],[40,50],[46,53],[55,60],[68,65],[73,80],[75,110],[70,140],[65,170],[60,163],[52,156],[43,132],[35,129],[38,121],[31,121],[22,114],[21,106],[12,109],[1,104],[16,98],[22,91],[21,87],[8,77],[20,72],[25,67],[25,56],[30,48],[26,50],[24,55],[17,54],[13,43],[22,39],[31,35],[31,32]],
+      [,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,],
       // أمريكا الشمالية
       [[8,-78],[15,-83],[21,-87],[19,-96],[26,-97],[30,-89],[25,-80],[35,-75],[45,-66],[52,-56],[60,-65],[68,-82],[71,-100],[70,-130],[71,-156],[60,-165],[55,-160],[58,-136],[49,-124],[34,-120],[23,-110],[16,-95],[8,-78]],
       // أمريكا الجنوبية
@@ -68,13 +68,7 @@
       // أستراليا
       [[-12,131],[-15,141],[-11,142],[-19,147],[-28,153],[-38,149],[-38,140],[-34,135],[-32,126],[-35,117],[-22,114],[-15,124],[-12,131]],
       // جرينلاند
-      [[60,-44],[65,-38],[76,-20],[83,-32],[82,-55],[76,-68],[68,-53],[60,-44]],
-      // مدغشقر
-      [[-12,49],[-16,50],[-25,47],[-25,44],[-16,46],[-12,49]],
-      // بريطانيا
-      [[50,-5],[58,-5],[58,-2],[53,0],[51,1],[50,-5]],
-      // اليابان
-      [[31,131],[35,140],[41,141],[45,142],[43,140],[36,136],[33,130],[31,131]]
+      [[60,-44],[65,-38],[76,-20],[83,-32],[82,-55],[76,-68],[68,-53],[60,-44]]
     ];
 
     function resize() {
@@ -121,7 +115,6 @@
     function draw() {
       ctx.clearRect(0, 0, width, height);
 
-      // الغلاف الجوي
       const glow = ctx.createRadialGradient(cx, cy, radius * 0.88, cx, cy, radius * 1.15);
       glow.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
       glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
@@ -130,7 +123,6 @@
       ctx.arc(cx, cy, radius * 1.15, 0, Math.PI * 2);
       ctx.fill();
 
-      // المحيطات
       const ocean = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.3, radius * 0.1, cx, cy, radius);
       ocean.addColorStop(0, '#1e40af');
       ocean.addColorStop(1, '#091534');
@@ -139,13 +131,11 @@
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
 
-      // قص الرسم داخل حدود الدائرة لمنع خروج القارات عن الحواف
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.clip();
 
-      // خطوط الطول والعرض
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
       ctx.lineWidth = 1;
       for (let lat = -60; lat <= 60; lat += 30) {
@@ -167,7 +157,6 @@
         ctx.stroke();
       }
 
-      // رسم القارات بدقة
       ctx.fillStyle = '#15803d';
       ctx.strokeStyle = '#4ade80';
       ctx.lineWidth = 1.3;
@@ -188,7 +177,6 @@
         }
       });
 
-      // رسم النقطة المختارة
       if (selectedPoint) {
         const p = project(selectedPoint.lat, selectedPoint.lng);
         if (p.z > 0) {
@@ -229,7 +217,6 @@
     window.addEventListener('touchmove', e => moveDrag(e.touches.clientX, e.touches.clientY));
     window.addEventListener('touchend', e => { if (isDragging) endDrag(lastX, lastY); });
 
-    // ترجمة رموز الطقس العالمية إلى العربية
     function getWeatherDesc(code) {
       const codes = {
         0: "☀️ سماء صافية", 1: "🌤️ صافي غالباً", 2: "⛅ غائم جزئياً", 3: "☁️ غائم كلياً",
@@ -241,7 +228,6 @@
       return codes[code] || "🌤️ طقس معتدل";
     }
 
-    // جلب الطقس واسم المنطقة من Open-Meteo و BigDataCloud (بدون مفاتيح API)
     async function handleGlobeClick(x, y) {
       const coords = screenToLatLng(x, y);
       if (!coords) return;
@@ -251,21 +237,48 @@
       card.innerHTML = '<p class="hint">⏳ جاري تحليل الطقس والموقع...</p>';
 
       try {
+        const weatherUrl = `https://open-meteo.com{coords.lat.toFixed(4)}&longitude=${coords.lng.toFixed(4)}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m`;
+        const geoUrl = `https://bigdatacloud.net{coords.lat.toFixed(4)}&longitude=${coords.lng.toFixed(4)}&localityLanguage=ar`;
+
+        const [weatherRes, geoRes] = await Promise.all([
+          fetch(weatherUrl),
+          fetch(geoUrl).catch(() => null)
+        ]);
+
+        const weatherData = await weatherRes.json();
+        const geoData = geoRes ? await geoRes.json() : {};
+
+        const current = weatherData.current;
+        const placeName = geoData.city || geoData.locality || geoData.countryName || "محيط / منطقة مفتوحة";
+        const country = geoData.countryName && geoData.city ? `، ${geoData.countryName}` : "";
+
+        card.innerHTML = `
+          <div class="city-name">📍 ${placeName}${country}</div>
+          <div class="coords">${coords.lat.toFixed(2)}°, ${coords.lng.toFixed(2)}°</div>
 Use code with caution.
-const weatherUrl = https://open-meteo.com{coords.lat.toFixed(4)}&longitude=${coords.lng.toFixed(4)}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m;
-const geoUrl = https://bigdatacloud.net{coords.lat.toFixed(4)}&longitude=${coords.lng.toFixed(4)}&localityLanguage=ar;
-const [weatherRes, geoRes] = await Promise.all([
-fetch(weatherUrl),
-fetch(geoUrl).catch(() => null)
-]);
-const weatherData = await weatherRes.json();
-const geoData = geoRes ? await geoRes.json() : {};
-const current = weatherData.current;
-const placeName = geoData.city || geoData.locality || geoData.countryName || "محيط / منطقة مفتوحة";
-const country = geoData.countryName && geoData.city ? ، ${geoData.countryName} : "";
-card.innerHTML = <div class="city-name">📍 ${placeName}${country}</div> <div class="coords">${coords.lat.toFixed(2)}°, ${coords.lng.toFixed(2)}°</div> <div class="temp">${Math.round(current.temperature_2m)}°C</div> <div class="desc">${getWeatherDesc(current.weather_code)}</div> <div class="details"> <span>💧 الرطوبة: ${current.relative_humidity_2m}%</span> <span>💨 الرياح: ${current.wind_speed_10m} كم/س</span> </div>;
+${Math.round(current.temperature_2m)}°C
+${getWeatherDesc(current.weather_code)}
+
+💧 الرطوبة: ${current.relative_humidity_2m}%
+💨 الرياح: ${current.wind_speed_10m} كم/س
+
+`;
 } catch (error) {
 card.innerHTML = '❌ تعذر جلب البيانات، حاول مرة أخرى';
 }
 }
 draw();
+
+
+
+5. اضغط على الزر الأخضر **Commit changes** مرتين للحفظ.
+6. انتظر **دقيقة كاملة** ثم افتح هذا الرابط (المضاف إليه `?new=1` لتخطي الكاش):
+   `https://logisco-chat.github.io/globe-weather/?new=1`
+
+---
+
+<FollowUp>
+أخبرني بعد فتح الرابط `https://logisco-chat.github.io/globe-weather/?new=1`، هل ظهرت القارات وبيانات الطقس عند النقر عليها؟ لننتقل مباشرة إلى **الخطوة الرابعة (دمجها في قالب بلوجر XML)**.
+</FollowUp>
+
+<ActionUnit query="Open-Meteo reverse geocoding JavaScript" placement="bottom" />
