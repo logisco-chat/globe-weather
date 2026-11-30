@@ -4,13 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>رادار الطقس العالمي</title>
-  <script src="https://jsdelivr.net"></script>
-  <script src="https://jsdelivr.net"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #050811; color: #fff; overflow: hidden; }
-    #globeViz { width: 100vw; height: 100vh; cursor: grab; }
-    #globeViz:active { cursor: grabbing; }
+    body { background: radial-gradient(circle at center, #0f172a 0%, #020617 100%); color: #fff; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    canvas { cursor: grab; max-width: 100%; max-height: 100%; }
+    canvas:active { cursor: grabbing; }
     
     #weather-card {
       position: absolute;
@@ -18,96 +16,246 @@
       right: 20px;
       background: rgba(15, 23, 42, 0.9);
       backdrop-filter: blur(10px);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      border: 1px solid rgba(56, 189, 248, 0.35);
       border-radius: 16px;
       padding: 20px;
       width: 280px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.7);
       z-index: 10;
     }
     .hint { font-size: 13px; color: #94a3b8; text-align: center; line-height: 1.5; }
-    .city-name { font-size: 20px; font-weight: bold; color: #38bdf8; margin-bottom: 5px; }
-    .temp { font-size: 36px; font-weight: 800; margin: 10px 0; }
+    .city-name { font-size: 19px; font-weight: bold; color: #38bdf8; margin-bottom: 5px; }
+    .coords { font-size: 12px; color: #64748b; margin-bottom: 8px; direction: ltr; text-align: right; }
+    .temp { font-size: 36px; font-weight: 800; margin: 8px 0; color: #f8fafc; }
     .desc { font-size: 15px; color: #e2e8f0; margin-bottom: 12px; }
     .details { display: flex; justify-content: space-between; font-size: 13px; color: #cbd5e1; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px; }
   </style>
 </head>
 <body>
 
-  <div id="globeViz"></div>
+  <canvas id="globeCanvas"></canvas>
 
   <div id="weather-card">
-    <p class="hint">🌍 اضغط على أي مكان في الكرة الأرضية لمعرفة حالة الطقس</p>
+    <p class="hint">🌍 اسحب لتدوير الكرة الأرضية واضغط على أي نقطة لمعرفة الطقس</p>
   </div>
 
   <script>
     // ضع مفتاح OpenWeatherMap الخاص بك هنا
     const API_KEY = "d4cd16ca510cc4bd8d906e3681d7e23d";
+
+    const canvas = document.getElementById('globeCanvas');
+    const ctx = canvas.getContext('2d');
     const card = document.getElementById('weather-card');
 
-    window.addEventListener('load', () => {
-      const elem = document.getElementById('globeViz');
-      
-      // إنشاء الكرة الأرضية مع تحديد الأبعاد بدقة
-      const world = Globe()
-        (elem)
-        .width(window.innerWidth)
-        .height(window.innerHeight)
-        .backgroundColor('#050811')
-        .showAtmosphere(true)
-        .atmosphereColor('#38bdf8')
-        .atmosphereAltitude(0.2)
-        .globeImageUrl('https://githubusercontent.com')
-        .onGlobeClick(async ({ lat, lng }) => {
-          world.controls().autoRotate = false;
-          
-          world.pointsData([{ lat, lng, size: 0.8, color: '#ef4444' }])
-               .pointColor('color')
-               .pointAltitude(0.05)
-               .pointRadius('size');
+    let width, height, radius, cx, cy;
+    let rotLng = 0; // زاوية الدوران الأفقية
+    let rotLat = 0.2; // زاوية الميل العمودية
+    let isDragging = false;
+    let dragMoved = false;
+    let lastX = 0, lastY = 0;
+    let autoRotate = true;
+    let selectedPoint = null;
 
-          card.innerHTML = '<p class="hint">⏳ جاري جلب بيانات الطقس...</p>';
+    // إحداثيات مبسطة للقارات لرسم شكل العالم بوضوح
+    const continents = [
+      // إفريقيا
+      [[35,-5],[37,10],[32,32],[12,44],[-10,40],[-34,20],[-20,14],[5,10],[5,-8],[15,-17],[28,-13],[35,-5]],
+      // أوروبا
+      [[36,-9],[43,-9],[48,-4],[54,8],[60,5],[70,25],[60,30],[45,40],[41,28],[38,23],[40,15],[44,12],[43,3],[36,-5]],
+      // آسيا
+      [[42,28],[55,40],[70,70],[72,130],[60,160],[40,140],[22,114],[10,105],[1,103],[8,77],[22,68],[25,56],[30,48],[42,28]],
+      // أمريكا الشمالية
+      [[15,-92],[25,-80],[45,-65],[60,-65],[70,-100],[70,-160],[55,-160],[50,-125],[32,-117],[20,-105],[15,-92]],
+      // أمريكا الجنوبية
+      [[10,-75],[5,-52],[-5,-35],[-23,-42],[-54,-68],[-45,-74],[-18,-70],[-5,-81],[10,-75]],
+      // أستراليا
+      [[-12,130],[-18,146],[-37,150],[-35,116],[-22,114],[-12,130]]
+    ];
 
-          try {
-            const url = `https://openweathermap.org{lat}&lon=${lng}&appid=${API_KEY}&units=metric&lang=ar`;
-            const response = await fetch(url);
-            const data = await response.json();
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      cx = width / 2;
+      cy = height / 2;
+      radius = Math.min(width, height) * 0.36;
+    }
+    window.addEventListener('resize', resize);
+    resize();
 
-            if (data.cod !== 200) {
-              card.innerHTML = `<p class="hint" style="color:#f87171;">⚠️ خطأ: ${data.message}</p>`;
-              return;
-            }
+    // تحويل خطوط الطول والعرض إلى إحداثيات ثلاثية الأبعاد على الشاشة
+    function project(lat, lng) {
+      const phi = (90 - lat) * (Math.PI / 180);
+      const theta = (lng + rotLng) * (Math.PI / 180);
 
-            const locationName = data.name ? data.name : `خط عرض ${lat.toFixed(1)}°`;
-            const weatherDesc = data.weather && data.weather ? data.weather.description : 'غير متوفر';
-            
-            card.innerHTML = `
-              <div class="city-name">📍 ${locationName}</div>
-              <div class="temp">${Math.round(data.main.temp)}°C</div>
-              <div class="desc">☁️ الحالة: ${weatherDesc}</div>
-              <div class="details">
-                <span>💧 الرطوبة: ${data.main.humidity}%</span>
-                <span>💨 الرياح: ${data.wind.speed} م/ث</span>
-              </div>
-            `;
-          } catch (error) {
-            card.innerHTML = '<p class="hint" style="color:#f87171;">❌ تعذر الاتصال بخادم الطقس</p>';
+      let x = radius * Math.sin(phi) * Math.sin(theta);
+      let y = radius * Math.cos(phi);
+      let z = radius * Math.sin(phi) * Math.cos(theta);
+
+      // تطبيق الميل العمودي
+      const y2 = y * Math.cos(rotLat) - z * Math.sin(rotLat);
+      const z2 = y * Math.sin(rotLat) + z * Math.cos(rotLat);
+
+      return { x: cx + x, y: cy - y2, z: z2 };
+    }
+
+    // تحويل مكان النقر على الشاشة إلى خط طول وخط عرض
+    function screenToLatLng(screenX, screenY) {
+      const dx = screenX - cx;
+      const dy = -(screenY - cy);
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > radius) return null;
+
+      const z2 = Math.sqrt(radius * radius - dx * dx - dy * dy);
+      const y = dy * Math.cos(-rotLat) - z2 * Math.sin(-rotLat);
+      const z = dy * Math.sin(-rotLat) + z2 * Math.cos(-rotLat);
+
+      const lat = 90 - Math.acos(y / radius) * (180 / Math.PI);
+      let lng = Math.atan2(dx, z) * (180 / Math.PI) - rotLng;
+      lng = ((lng + 540) % 360) - 180;
+
+      return { lat, lng };
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, width, height);
+
+      // هالة الغلاف الجوي
+      const glow = ctx.createRadialGradient(cx, cy, radius * 0.85, cx, cy, radius * 1.18);
+      glow.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+      glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 1.18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // جسم الكرة (المحيطات)
+      const ocean = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.3, radius * 0.1, cx, cy, radius);
+      ocean.addColorStop(0, '#1d4ed8');
+      ocean.addColorStop(1, '#091534');
+      ctx.fillStyle = ocean;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // رسم خطوط الطول والعرض
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+      ctx.lineWidth = 1;
+      for (let lat = -60; lat <= 60; lat += 30) {
+        ctx.beginPath();
+        for (let lng = -180; lng <= 180; lng += 5) {
+          const p = project(lat, lng);
+          if (p.z > 0) lng === -180 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+          else ctx.moveTo(p.x, p.y);
+        }
+        ctx.stroke();
+      }
+      for (let lng = -180; lng < 180; lng += 30) {
+        ctx.beginPath();
+        for (let lat = -90; lat <= 90; lat += 5) {
+          const p = project(lat, lng);
+          if (p.z > 0) lat === -90 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+          else ctx.moveTo(p.x, p.y);
+        }
+        ctx.stroke();
+      }
+
+      // رسم القارات
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.55)';
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 1.2;
+      continents.forEach(poly => {
+        ctx.beginPath();
+        let started = false;
+        poly.forEach(([lat, lng]) => {
+          const p = project(lat, lng);
+          if (p.z > -20) {
+            if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+            else ctx.lineTo(p.x, p.y);
           }
         });
-
-      // رسم مجسم احتياطي بلون أزرق واضح في حال تأخر تحميل صورة الخريطة
-      const globeMaterial = world.globeMaterial();
-      globeMaterial.color = new THREE.Color('#1e3a8a');
-
-      // تحديث الحجم عند تغيير حجم الشاشة
-      window.addEventListener('resize', () => {
-        world.width(window.innerWidth);
-        world.height(window.innerHeight);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       });
 
-      world.controls().autoRotate = true;
-      world.controls().autoRotateSpeed = 0.8;
-    });
+      // رسم النقطة المختارة
+      if (selectedPoint) {
+        const p = project(selectedPoint.lat, selectedPoint.lng);
+        if (p.z > 0) {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+
+      if (autoRotate && !isDragging) rotLng += 0.25;
+      requestAnimationFrame(draw);
+    }
+
+    // التحكم بالماوس واللمس
+    function startDrag(x, y) { isDragging = true; dragMoved = false; lastX = x; lastY = y; }
+    function moveDrag(x, y) {
+      if (!isDragging) return;
+      if (Math.abs(x - lastX) > 3 || Math.abs(y - lastY) > 3) dragMoved = true;
+      rotLng += (x - lastX) * 0.4;
+      rotLat = Math.max(-1.2, Math.min(1.2, rotLat + (y - lastY) * 0.005));
+      lastX = x; lastY = y;
+    }
+    function endDrag(x, y) {
+      isDragging = false;
+      if (!dragMoved) handleGlobeClick(x, y);
+    }
+
+    canvas.addEventListener('mousedown', e => startDrag(e.clientX, e.clientY));
+    window.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+    window.addEventListener('mouseup', e => { if (isDragging) endDrag(e.clientX, e.clientY); });
+
+    canvas.addEventListener('touchstart', e => startDrag(e.touches.clientX, e.touches.clientY));
+    window.addEventListener('touchmove', e => moveDrag(e.touches.clientX, e.touches.clientY));
+    window.addEventListener('touchend', e => { if (isDragging) endDrag(lastX, lastY); });
+
+    // جلب الطقس عند النقر
+    async function handleGlobeClick(x, y) {
+      const coords = screenToLatLng(x, y);
+      if (!coords) return;
+
+      autoRotate = false;
+      selectedPoint = coords;
+      card.innerHTML = '<p class="hint">⏳ جاري جلب بيانات الطقس...</p>';
+
+      try {
+        const url = `https://openweathermap.org{coords.lat}&lon=${coords.lng}&appid=${API_KEY}&units=metric&lang=ar`;
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (data.cod !== 200) {
+          card.innerHTML = `<p class="hint" style="color:#f87171;">⚠️ خطأ: ${data.message}</p>`;
+          return;
+        }
+
+        const locationName = data.name ? data.name : `منطقة بحرية / غير مسماة`;
+        const weatherDesc = data.weather && data.weather ? data.weather.description : 'غير متوفر';
+
+        card.innerHTML = `
+          <div class="city-name">📍 ${locationName}</div>
+          <div class="coords">${coords.lat.toFixed(2)}°, ${coords.lng.toFixed(2)}°</div>
+          <div class="temp">${Math.round(data.main.temp)}°C</div>
+          <div class="desc">☁️ الحالة: ${weatherDesc}</div>
+          <div class="details">
+            <span>💧 الرطوبة: ${data.main.humidity}%</span>
+            <span>💨 الرياح: ${data.wind.speed} م/ث</span>
+          </div>
+        `;
+      } catch (error) {
+        card.innerHTML = '<p class="hint" style="color:#f87171;">❌ تعذر الاتصال بخادم الطقس</p>';
+      }
+    }
+
+    draw();
   </script>
 </body>
 </html>
