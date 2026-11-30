@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>رادار الطقس العالمي</title>
   <script src="https://unpkg.com"></script>
+  <script src="https://unpkg.com"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #050811; color: #fff; overflow: hidden; }
     #globeViz { width: 100vw; height: 100vh; cursor: grab; }
     #globeViz:active { cursor: grabbing; }
     
-    /* بطاقة عرض الطقس */
     #weather-card {
       position: absolute;
       bottom: 20px;
@@ -23,7 +23,7 @@
       padding: 20px;
       width: 280px;
       box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-      transition: all 0.3s ease;
+      z-index: 10;
     }
     .hint { font-size: 13px; color: #94a3b8; text-align: center; }
     .city-name { font-size: 20px; font-weight: bold; color: #38bdf8; margin-bottom: 5px; }
@@ -42,57 +42,56 @@
 
   <script>
     // ضع مفتاح OpenWeatherMap الخاص بك مكان النص بالأسفل بين علامتي التنصيص
-    const API_KEY = "d4cd16ca510cc4bd8d906e3681d7e23d";
+    const API_KEY = "ضع_مفتاحك_هنا";
 
     const card = document.getElementById('weather-card');
 
-    // تهيئة الكرة الأرضية
-    const world = Globe()
-      (document.getElementById('globeViz'))
-      .globeImageUrl('https://unpkg.com')
-      .bumpImageUrl('https://unpkg.com')
-      .backgroundImageUrl('https://unpkg.com')
-      .onGlobeClick(async ({ lat, lng }) => {
-        // إيقاف الدوران التلقائي عند النقر
-        world.controls().autoRotate = false;
-        
-        // إضافة علامة حمراء مكان النقر
-        world.pointsData([{ lat, lng, size: 0.5, color: '#ef4444' }])
-             .pointColor('color')
-             .pointAltitude(0.02)
-             .pointRadius('size');
-
-        card.innerHTML = '<p class="hint">⏳ جاري جلب بيانات الطقس...</p>';
-
-        try {
-          const url = `https://openweathermap.org{lat}&lon=${lng}&appid=${API_KEY}&units=metric&lang=ar`;
-          const response = await fetch(url);
-          const data = await response.json();
-
-          if (data.cod !== 200) {
-            card.innerHTML = `<p class="hint" style="color:#f87171;">⚠️ خطأ: ${data.message}<br>(تأكد من تفعيل المفتاح)</p>`;
-            return;
-          }
-
-          const locationName = data.name ? data.name : `خط عرض ${lat.toFixed(1)}°`;
+    window.addEventListener('DOMContentLoaded', () => {
+      const world = Globe()
+        (document.getElementById('globeViz'))
+        .globeImageUrl('https://unpkg.com-globe/example/img/earth-blue-marble.jpg')
+        .bumpImageUrl('https://unpkg.com-globe/example/img/earth-topology.png')
+        .backgroundImageUrl('https://unpkg.com-globe/example/img/night-sky.png')
+        .onGlobeClick(async ({ lat, lng }) => {
+          world.controls().autoRotate = false;
           
-          card.innerHTML = `
-            <div class="city-name">📍 ${locationName}</div>
-            <div class="temp">${Math.round(data.main.temp)}°C</div>
-            <div class="desc">☁️ الحالة: ${data.weather[0].description}</div>
-            <div class="details">
-              <span>💧 الرطوبة: ${data.main.humidity}%</span>
-              <span>💨 الرياح: ${data.wind.speed} م/ث</span>
-            </div>
-          `;
-        } catch (error) {
-          card.innerHTML = '<p class="hint" style="color:#f87171;">❌ تعذر الاتصال بخادم الطقس</p>';
-        }
-      });
+          world.pointsData([{ lat, lng, size: 0.6, color: '#ef4444' }])
+               .pointColor('color')
+               .pointAltitude(0.02)
+               .pointRadius('size');
 
-    // تفعيل الدوران البطيء التلقائي
-    world.controls().autoRotate = true;
-    world.controls().autoRotateSpeed = 0.6;
+          card.innerHTML = '<p class="hint">⏳ جاري جلب بيانات الطقس...</p>';
+
+          try {
+            const url = `https://openweathermap.org{lat}&lon=${lng}&appid=${API_KEY}&units=metric&lang=ar`;
+            const response = await fetch(url);
+            const data = await response.json();
+
+            if (data.cod !== 200) {
+              card.innerHTML = `<p class="hint" style="color:#f87171;">⚠️ خطأ: ${data.message}<br>(تأكد من تفعيل المفتاح)</p>`;
+              return;
+            }
+
+            const locationName = data.name ? data.name : `خط عرض ${lat.toFixed(1)}°`;
+            const weatherDesc = data.weather && data.weather[0] ? data.weather[0].description : 'غير متوفر';
+            
+            card.innerHTML = `
+              <div class="city-name">📍 ${locationName}</div>
+              <div class="temp">${Math.round(data.main.temp)}°C</div>
+              <div class="desc">☁️ الحالة: ${weatherDesc}</div>
+              <div class="details">
+                <span>💧 الرطوبة: ${data.main.humidity}%</span>
+                <span>💨 الرياح: ${data.wind.speed} م/ث</span>
+              </div>
+            `;
+          } catch (error) {
+            card.innerHTML = '<p class="hint" style="color:#f87171;">❌ تعذر الاتصال بخادم الطقس</p>';
+          }
+        });
+
+      world.controls().autoRotate = true;
+      world.controls().autoRotateSpeed = 0.6;
+    });
   </script>
 </body>
 </html>
