@@ -16,13 +16,13 @@
       position: absolute;
       bottom: 20px;
       right: 20px;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.9);
       backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.3);
       border-radius: 16px;
       padding: 20px;
       width: 280px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.6);
       z-index: 10;
     }
     .hint { font-size: 13px; color: #94a3b8; text-align: center; line-height: 1.5; }
@@ -37,7 +37,7 @@
   <div id="globeViz"></div>
 
   <div id="weather-card">
-    <p class="hint">⏳ جاري تحميل الكرة الأرضية...</p>
+    <p class="hint">🌍 اضغط على أي مكان في الكرة الأرضية لمعرفة حالة الطقس</p>
   </div>
 
   <script>
@@ -46,62 +46,67 @@
     const card = document.getElementById('weather-card');
 
     window.addEventListener('load', () => {
-      // التحقق من تحميل المكتبة
-      if (typeof Globe === 'undefined') {
-        card.innerHTML = '<p class="hint" style="color:#f87171;">❌ تعذر تحميل مكتبة الكرة الأرضية. تأكد من اتصال الإنترنت.</p>';
-        return;
-      }
+      const elem = document.getElementById('globeViz');
+      
+      // إنشاء الكرة الأرضية مع تحديد الأبعاد بدقة
+      const world = Globe()
+        (elem)
+        .width(window.innerWidth)
+        .height(window.innerHeight)
+        .backgroundColor('#050811')
+        .showAtmosphere(true)
+        .atmosphereColor('#38bdf8')
+        .atmosphereAltitude(0.2)
+        .globeImageUrl('https://githubusercontent.com')
+        .onGlobeClick(async ({ lat, lng }) => {
+          world.controls().autoRotate = false;
+          
+          world.pointsData([{ lat, lng, size: 0.8, color: '#ef4444' }])
+               .pointColor('color')
+               .pointAltitude(0.05)
+               .pointRadius('size');
 
-      try {
-        const world = Globe()
-          (document.getElementById('globeViz'))
-          .globeImageUrl('https://jsdelivr.net')
-          .bumpImageUrl('https://jsdelivr.net')
-          .backgroundColor('#050811')
-          .onGlobeClick(async ({ lat, lng }) => {
-            world.controls().autoRotate = false;
-            
-            world.pointsData([{ lat, lng, size: 0.6, color: '#ef4444' }])
-                 .pointColor('color')
-                 .pointAltitude(0.02)
-                 .pointRadius('size');
+          card.innerHTML = '<p class="hint">⏳ جاري جلب بيانات الطقس...</p>';
 
-            card.innerHTML = '<p class="hint">⏳ جاري جلب بيانات الطقس...</p>';
+          try {
+            const url = `https://openweathermap.org{lat}&lon=${lng}&appid=${API_KEY}&units=metric&lang=ar`;
+            const response = await fetch(url);
+            const data = await response.json();
 
-            try {
-              const url = `https://openweathermap.org{lat}&lon=${lng}&appid=${API_KEY}&units=metric&lang=ar`;
-              const response = await fetch(url);
-              const data = await response.json();
-
-              if (data.cod !== 200) {
-                card.innerHTML = `<p class="hint" style="color:#f87171;">⚠️ خطأ: ${data.message}</p>`;
-                return;
-              }
-
-              const locationName = data.name ? data.name : `خط عرض ${lat.toFixed(1)}°`;
-              const weatherDesc = data.weather && data.weather ? data.weather.description : 'غير متوفر';
-              
-              card.innerHTML = `
-                <div class="city-name">📍 ${locationName}</div>
-                <div class="temp">${Math.round(data.main.temp)}°C</div>
-                <div class="desc">☁️ الحالة: ${weatherDesc}</div>
-                <div class="details">
-                  <span>💧 الرطوبة: ${data.main.humidity}%</span>
-                  <span>💨 الرياح: ${data.wind.speed} م/ث</span>
-                </div>
-              `;
-            } catch (error) {
-              card.innerHTML = '<p class="hint" style="color:#f87171;">❌ تعذر الاتصال بخادم الطقس</p>';
+            if (data.cod !== 200) {
+              card.innerHTML = `<p class="hint" style="color:#f87171;">⚠️ خطأ: ${data.message}</p>`;
+              return;
             }
-          });
 
-        world.controls().autoRotate = true;
-        world.controls().autoRotateSpeed = 0.6;
-        card.innerHTML = '<p class="hint">🌍 اضغط على أي مكان في الكرة الأرضية لمعرفة حالة الطقس</p>';
+            const locationName = data.name ? data.name : `خط عرض ${lat.toFixed(1)}°`;
+            const weatherDesc = data.weather && data.weather ? data.weather.description : 'غير متوفر';
+            
+            card.innerHTML = `
+              <div class="city-name">📍 ${locationName}</div>
+              <div class="temp">${Math.round(data.main.temp)}°C</div>
+              <div class="desc">☁️ الحالة: ${weatherDesc}</div>
+              <div class="details">
+                <span>💧 الرطوبة: ${data.main.humidity}%</span>
+                <span>💨 الرياح: ${data.wind.speed} م/ث</span>
+              </div>
+            `;
+          } catch (error) {
+            card.innerHTML = '<p class="hint" style="color:#f87171;">❌ تعذر الاتصال بخادم الطقس</p>';
+          }
+        });
 
-      } catch (err) {
-        card.innerHTML = `<p class="hint" style="color:#f87171;">⚠️ متصفحك أو جهازك لا يدعم العرض ثلاثي الأبعاد (WebGL):<br>${err.message}</p>`;
-      }
+      // رسم مجسم احتياطي بلون أزرق واضح في حال تأخر تحميل صورة الخريطة
+      const globeMaterial = world.globeMaterial();
+      globeMaterial.color = new THREE.Color('#1e3a8a');
+
+      // تحديث الحجم عند تغيير حجم الشاشة
+      window.addEventListener('resize', () => {
+        world.width(window.innerWidth);
+        world.height(window.innerHeight);
+      });
+
+      world.controls().autoRotate = true;
+      world.controls().autoRotateSpeed = 0.8;
     });
   </script>
 </body>
